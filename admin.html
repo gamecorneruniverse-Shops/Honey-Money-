@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Honey Money — Admin Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+  <!-- Auth Gate / Bootstrap View -->
+  <section id="auth-view" class="auth-shell">
+    <div class="auth-card">
+      <div class="brand-badge">🍯 Honey Money Admin</div>
+      <h1>Game Corner Universe Control Center</h1>
+      <p class="muted">
+        Sign in with your authorized Google account. Administrator access and Super Admin privileges are enforced server-side via Firebase custom claims and security rules.
+      </p>
+
+      <div id="auth-status-box" class="alert hidden"></div>
+
+      <div id="bootstrap-box" class="bootstrap-card hidden">
+        <h3>First Super Admin Initialization</h3>
+        <p class="muted">
+          No Super Admin has been claimed yet for this Firebase project. The first authenticated operator to claim initialization atomically locks the Super Admin slot server-side.
+        </p>
+        <button id="btn-claim-super-admin" class="btn btn-primary" type="button">
+          Claim First Super Admin
+        </button>
+      </div>
+
+      <div class="auth-actions">
+        <button id="btn-google-signin" class="btn btn-primary btn-lg" type="button">
+          Sign in with Google
+        </button>
+        <button id="btn-auth-signout" class="btn btn-outline hidden" type="button">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Authenticated Admin Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar" aria-label="Admin Navigation">
+      <div class="sidebar-header">
+        <span class="brand-title">🍯 Honey Money</span>
+        <span class="role-pill" id="admin-role-badge">Admin</span>
+      </div>
+      <nav class="nav-list" id="sidebar-nav">
+        <button class="nav-item active" data-section="dashboard">Dashboard</button>
+        <button class="nav-item" data-section="users">User Management</button>
+        <button class="nav-item" data-section="settings">App Settings &amp; Banners</button>
+        <button class="nav-item" data-section="ads">Ads Management</button>
+        <button class="nav-item" data-section="quizzes">Quiz Management</button>
+        <button class="nav-item" data-section="social">Social Tasks</button>
+        <button class="nav-item" data-section="deposit-methods">Deposit Methods</button>
+        <button class="nav-item" data-section="deposits">Deposit Requests</button>
+        <button class="nav-item" data-section="withdrawal-methods">Withdrawal Methods</button>
+        <button class="nav-item" data-section="withdrawals">Withdrawal Requests</button>
+        <button class="nav-item" data-section="notifications">Notifications</button>
+        <button class="nav-item" data-section="audit">Audit Logs</button>
+      </nav>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-menu-toggle" class="btn btn-outline btn-sm mobile-only" type="button" aria-label="Toggle Menu">
+            Menu
+          </button>
+          <h2 id="section-title">Dashboard</h2>
+        </div>
+        <div class="topbar-right">
+          <span id="pending-badge" class="pill pill-pending">0 Pending</span>
+          <span id="admin-email" class="admin-email"></span>
+          <button id="btn-refresh-all" class="btn btn-outline btn-sm" type="button">Refresh</button>
+          <button id="btn-signout" class="btn btn-outline btn-sm" type="button">Sign Out</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+        <!-- 1. Dashboard -->
+        <section id="sec-dashboard" class="panel">
+          <div class="stats-grid" id="dashboard-stats"></div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Recent Pending Requests</h3>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Type</th>
+                    <th>User UID</th>
+                    <th>Details</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboard-pending-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. User Management -->
+        <section id="sec-users" class="panel hidden">
+          <div class="card">
+            <div class="card-header">
+              <h3>Users</h3>
+              <input id="user-search" type="search" placeholder="Search by UID, email, or name..." aria-label="Search users" />
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>User</th>
+                    <th>UID</th>
+                    <th>Balance</th>
+                    <th>Deposits / Withdrawals</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="users-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. App Settings & Banners -->
+        <section id="sec-settings" class="panel hidden">
+          <form id="form-app-settings" class="card form-grid">
+            <div class="card-header full-span">
+              <h3>Global App Settings</h3>
+              <button class="btn btn-primary" type="submit">Save Settings</button>
+            </div>
+            <label>App Name<input name="appName" required maxlength="60" /></label>
+            <label>Logo URL<input name="logoURL" type="url" placeholder="https://..." /></label>
+            <label class="full-span">Announcement Marquee Text<input name="announcementText" maxlength="400" /></label>
+            <label>Currency Symbol<input name="currencySymbol" required maxlength="8" /></label>
+            <label>Coins per 1.00 Currency Unit<input name="coinsPerCurrencyUnit" type="number" min="1" required /></label>
+            <label>Daily Bonus Enabled
+              <select name="dailyBonusEnabled">
+                <option value="true">Enabled</option>
+                <option value="false">Disabled</option>
+              </select>
+            </label>
+            <label>Daily Bonus Coins<input name="dailyBonusAmount" type="number" min="0" required /></label>
+            <label>Daily Bonus Interval (Hours)<input name="dailyBonusIntervalHours" type="number" min="1" max="168" required /></label>
+            <label>Daily Bonus Description<input name="dailyBonusText" maxlength="300" /></label>
+            <label>How to Work URL<input name="howToWorkURL" type="url" placeholder="https://..." /></label>
+            <label>Support URL<input name="supportURL" type="url" placeholder="https://..." /></label>
+            <label class="full-span">Support Text<input name="supportText" maxlength="500" /></label>
+            <label>Privacy Policy URL<input name="privacyPolicyURL" type="url" placeholder="https://..." /></label>
+            <label>Terms URL<input name="termsURL" type="url" placeholder="https://..." /></label>
+            <label class="full-span">Rules &amp; Conditions Text<textarea name="rulesText" rows="4"></textarea></label>
+            <label class="full-span">Privacy Policy Text (Fallback)<textarea name="privacyPolicyText" rows="3"></textarea></label>
+            <label class="full-span">Terms Text (Fallback)<textarea name="termsText" rows="3"></textarea></label>
+          </form>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Promotional Banners (3:1 Carousel)</h3>
+            </div>
+            <form id="form-banner" class="form-grid inline-form">
+              <input type="hidden" name="id" />
+              <label>Title<input name="title" placeholder="Promo title" /></label>
+              <label>Image URL<input name="imageURL" type="url" required placeholder="https://..." /></label>
+              <label>Target URL<input name="targetURL" type="url" placeholder="https://..." /></label>
+              <label>Sort Order<input name="sortOrder" type="number" value="0" /></label>
+              <label>Status
+                <select name="enabled">
+                  <option value="true">Enabled</option>
+                  <option value="false">Disabled</option>
+                </select>
+              </label>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit">Save Banner</button>
+              </div>
+            </form>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Order</th><th>Title</th><th>Image</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="banners-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Ads Management -->
+        <section id="sec-ads" class="panel hidden">
+          <form id="form-ads-settings" class="card form-grid">
+            <div class="card-header full-span">
+              <h3>Google AdMob Configuration (6 Formats + SSV)</h3>
+              <button class="btn btn-primary" type="submit">Save Ad Settings</button>
+            </div>
+            <label>Ads Global Status
+              <select name="adsEnabled">
+                <option value="true">Enabled</option>
+                <option value="false">Disabled</option>
+              </select>
+            </label>
+            <label>Provider Name<input name="adProvider" value="AdMob" placeholder="AdMob" /></label>
+            <label>App Open Ad Unit ID<input name="adAppOpenUnitId" placeholder="ca-app-pub-1039586857208976/9859017917" /></label>
+            <label>Banner Ad Unit ID<input name="adBannerUnitId" placeholder="ca-app-pub-1039586857208976/7407968600" /></label>
+            <label>Interstitial Ad Unit ID<input name="adInterstitialUnitId" placeholder="ca-app-pub-1039586857208976/7424426268" /></label>
+            <label>Rewarded Interstitial Unit ID<input name="adRewardedInterstitialUnitId" placeholder="ca-app-pub-1039586857208976/5990945155" /></label>
+            <label>Rewarded Ad Unit ID<input name="adRewardedUnitId" placeholder="ca-app-pub-1039586857208976/7699099291" /></label>
+            <label>Native Advanced Unit ID<input name="adNativeUnitId" placeholder="ca-app-pub-1039586857208976/9132113815" /></label>
+            <label>Server-Side Verification (AdMob ECDSA)
+              <select name="adSsvConfigured">
+                <option value="true">Enabled (Google AdMob Verifier Keys)</option>
+                <option value="false">Paused</option>
+              </select>
+            </label>
+            <label>Reward Coins per Verified Ad<input name="adRewardCoins" type="number" min="1" required /></label>
+            <label>Ads per Cycle Limit<input name="adCycleLimit" type="number" min="1" max="50" required /></label>
+            <label>Cycle Duration (Hours)<input name="adCycleHours" type="number" min="1" max="24" required /></label>
+            <div class="full-span muted">
+              AdMob SSV Callback URL: <span class="mono">https://us-central1-honey-honey-af9dd.cloudfunctions.net/handleRewardedAdVerification</span>
+            </div>
+          </form>
+
+          <div class="card">
+            <div class="card-header"><h3>Recent Verified Ad Rewards</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>UID</th><th>Provider</th><th>Transaction ID</th><th>Coins</th><th>Time</th></tr></thead>
+                <tbody id="ad-rewards-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Quiz Management -->
+        <section id="sec-quizzes" class="panel hidden">
+          <form id="form-quiz" class="card form-grid">
+            <div class="card-header full-span">
+              <h3>Create / Edit Quiz (Answer Keys Stored Server-Only)</h3>
+              <button class="btn btn-primary" type="submit">Save Quiz</button>
+            </div>
+            <input type="hidden" name="id" />
+            <label>Quiz Title<input name="title" required /></label>
+            <label>Reward Coins<input name="rewardCoins" type="number" min="1" required /></label>
+            <label class="full-span">Description<input name="description" /></label>
+            <label>Require Rewarded Ad After Pass
+              <select name="requireAdAfter">
+                <option value="false">No</option>
+                <option value="true">Yes</option>
+              </select>
+            </label>
+            <label>Status
+              <select name="enabled">
+                <option value="true">Enabled</option>
+                <option value="false">Disabled</option>
+              </select>
+            </label>
+            <div class="full-span">
+              <div class="row-between">
+                <h4>Questions</h4>
+                <button id="btn-add-question" class="btn btn-outline btn-sm" type="button">+ Add Question</button>
+              </div>
+              <div id="quiz-questions-builder" class="questions-builder"></div>
+            </div>
+          </form>
+
+          <div class="card">
+            <div class="card-header"><h3>Published Quizzes</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Title</th><th>Questions</th><th>Reward</th><th>Version</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="quizzes-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. Social Tasks -->
+        <section id="sec-social" class="panel hidden">
+          <form id="form-social-task" class="card form-grid">
+            <div class="card-header full-span">
+              <h3>Create / Edit Social Task</h3>
+              <button class="btn btn-primary" type="submit">Save Social Task</button>
+            </div>
+            <input type="hidden" name="id" />
+            <label>Platform<input name="platform" required placeholder="YouTube / Telegram / X" /></label>
+            <label>Title<input name="title" required /></label>
+            <label>Target URL<input name="targetURL" type="url" required /></label>
+            <label>Reward Coins<input name="rewardCoins" type="number" min="1" required /></label>
+            <label>Image URL<input name="imageURL" type="url" /></label>
+            <label>Sort Order<input name="sortOrder" type="number" value="0" /></label>
+            <label>Require Screenshot
+              <select name="requiresImage">
+                <option value="false">Optional</option>
+                <option value="true">Required</option>
+              </select>
+            </label>
+            <label>Status
+              <select name="enabled">
+                <option value="true">Enabled</option>
+                <option value="false">Disabled</option>
+              </select>
+            </label>
+            <label class="full-span">Description<input name="description" /></label>
+            <label class="full-span">Evidence Instructions<input name="evidenceInstructions" /></label>
+          </form>
+
+          <div class="card">
+            <div class="card-header"><h3>Social Tasks Catalog</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Platform</th><th>Title</th><th>Reward</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="social-tasks-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Social Task Submissions</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>User UID</th><th>Task</th><th>Evidence</th><th>Coins</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="social-subs-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. Deposit Methods -->
+        <section id="sec-deposit-methods" class="panel hidden">
+          <form id="form-deposit-method" class="card form-grid">
+            <div class="card-header full-span">
+              <h3>Add / Edit Deposit Method</h3>
+              <button class="btn btn-primary" type="submit">Save Method</button>
+            </div>
+            <input type="hidden" name="id" />
+            <label>Method Name<input name="name" required placeholder="bKash / Nagad / PayPal" /></label>
+            <label>Account Type
+              <select name="accountType">
+                <option value="personal">Personal</option>
+                <option value="agent">Agent</option>
+                <option value="merchant">Merchant</option>
+              </select>
+            </label>
+            <label>Number Type
+              <select name="numberType">
+                <option value="number">Number</option>
+                <option value="gmail">Gmail</option>
+                <option value="userId">User ID</option>
+              </select>
+            </label>
+            <label>Destination Account / Number<input name="accountValue" required /></label>
+            <label>Method Image URL<input name="imageURL" type="url" /></label>
+            <label>QR Image URL<input name="qrImageURL" type="url" /></label>
+            <label>Sort Order<input name="sortOrder" type="number" value="0" /></label>
+            <label>Status
+              <select name="enabled">
+                <option value="true">Enabled</option>
+                <option value="false">Disabled</option>
+              </select>
+            </label>
+            <label class="full-span">Instructions<textarea name="instructions" rows="2"></textarea></label>
+          </form>
+
+          <div class="card">
+            <div class="card-header"><h3>Configured Deposit Methods</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Name</th><th>Account</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="deposit-methods-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. Deposit Requests -->
+        <section id="sec-deposits" class="panel hidden">
+          <div class="card">
+            <div class="card-header">
+              <h3>Deposit Verification Requests</h3>
+              <div class="row-gap">
+                <input id="deposit-search" type="search" placeholder="Search TRX ID or UID..." />
+                <select id="deposit-filter">
+                  <option value="all">All</option>
+                  <option value="pending" selected>Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>UID</th><th>Method</th><th>Sender</th><th>TRX ID</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="deposits-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. Withdrawal Methods -->
+        <section id="sec-withdrawal-methods" class="panel hidden">
+          <form id="form-withdrawal-method" class="card form-grid">
+            <div class="card-header full-span">
+              <h3>Add / Edit Withdrawal Method</h3>
+              <button class="btn btn-primary" type="submit">Save Method</button>
+            </div>
+            <input type="hidden" name="id" />
+            <label>Method Name<input name="name" required /></label>
+            <label>Image URL (16:9)<input name="imageURL" type="url" /></label>
+            <label>Min Amount (Coins)<input name="minAmount" type="number" min="1" value="100" required /></label>
+            <label>Max Amount (Coins)<input name="maxAmount" type="number" min="1" value="100000" required /></label>
+            <label>Fee Type
+              <select name="feeType">
+                <option value="fixed">Fixed Coins</option>
+                <option value="percent">Percentage (%)</option>
+              </select>
+            </label>
+            <label>Fee Value<input name="feeValue" type="number" step="0.1" min="0" value="0" required /></label>
+            <label>Sort Order<input name="sortOrder" type="number" value="0" /></label>
+            <label>Status
+              <select name="enabled">
+                <option value="true">Enabled</option>
+                <option value="false">Disabled</option>
+              </select>
+            </label>
+            <label class="full-span">Instructions<textarea name="instructions" rows="2"></textarea></label>
+          </form>
+
+          <div class="card">
+            <div class="card-header"><h3>Configured Withdrawal Methods</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Name</th><th>Limits</th><th>Fee</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="withdrawal-methods-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10. Withdrawal Requests -->
+        <section id="sec-withdrawals" class="panel hidden">
+          <div class="card">
+            <div class="card-header">
+              <h3>Withdrawal Requests</h3>
+              <div class="row-gap">
+                <input id="withdrawal-search" type="search" placeholder="Search recipient or UID..." />
+                <select id="withdrawal-filter">
+                  <option value="all">All</option>
+                  <option value="pending" selected>Pending</option>
+                  <option value="approved">Approved (Unpaid)</option>
+                  <option value="paid">Paid</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>UID</th><th>Method / Recipient</th><th>Amount / Net</th><th>Status</th><th>Reference / Reason</th><th>Actions</th></tr></thead>
+                <tbody id="withdrawals-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 11. Notifications -->
+        <section id="sec-notifications" class="panel hidden">
+          <form id="form-send-notification" class="card form-grid">
+            <div class="card-header full-span">
+              <h3>Send Notification</h3>
+              <button class="btn btn-primary" type="submit">Send Notification</button>
+            </div>
+            <label>Title<input name="title" required maxlength="120" /></label>
+            <label>Target User UID (Leave blank for Broadcast)<input name="targetUid" placeholder="Optional UID" /></label>
+            <label>Destination Screen
+              <select name="destination">
+                <option value="home">Home</option>
+                <option value="tasks">Tasks</option>
+                <option value="withdraw">Withdraw</option>
+                <option value="deposit">Deposit</option>
+                <option value="profile">Profile</option>
+              </select>
+            </label>
+            <label class="full-span">Message Body<textarea name="body" required maxlength="500" rows="3"></textarea></label>
+          </form>
+        </section>
+
+        <!-- 12. Audit Logs -->
+        <section id="sec-audit" class="panel hidden">
+          <div class="card">
+            <div class="card-header">
+              <h3>Admin Audit Logs</h3>
+              <input id="audit-search" type="search" placeholder="Filter by action, actor, or target..." />
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Action</th><th>Actor UID</th><th>Target</th><th>Reason</th><th>Summary</th><th>Time</th></tr></thead>
+                <tbody id="audit-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- User Detail & Actions Modal -->
+  <dialog id="user-modal" class="modal">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 id="modal-user-title">User Details</h3>
+        <button id="btn-close-user-modal" class="btn btn-outline btn-sm" type="button">Close</button>
+      </div>
+      <div id="modal-user-meta" class="meta-grid"></div>
+      <div class="divider"></div>
+      <form id="form-adjust-balance" class="form-grid">
+        <h4>Audited Manual Balance Adjustment</h4>
+        <input type="hidden" name="uid" />
+        <label>Coin Delta (+ credit / - debit)<input name="delta" type="number" required /></label>
+        <label>Audit Reason<input name="reason" required maxlength="300" /></label>
+        <button class="btn btn-primary" type="submit">Apply Adjustment</button>
+      </form>
+      <div class="divider"></div>
+      <div class="row-gap">
+        <button id="btn-toggle-block" class="btn btn-danger" type="button">Block User</button>
+        <button id="btn-grant-admin" class="btn btn-outline hidden" type="button">Grant Admin Role</button>
+        <button id="btn-revoke-admin" class="btn btn-outline hidden" type="button">Revoke Admin Role</button>
+      </div>
+      <div class="divider"></div>
+      <h4>Recent User Ledger</h4>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Type</th><th>Direction</th><th>Amount</th><th>Description</th></tr></thead>
+          <tbody id="modal-user-tx-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="admin.js"></script>
+</body>
+</html>
